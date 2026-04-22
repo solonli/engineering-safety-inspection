@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>安全管理巡查系统</title>
+<style>
+/* ========== Reset & Base ========== */
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;background:#e8ecf1;display:flex;justify-content:center;align-items:center;min-height:100vh;}
+::-webkit-scrollbar{width:0;display:none;}
+
+/* ========== Phone Frame ========== */
+.phone-frame{width:375px;height:812px;background:#f5f6fa;border-radius:44px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3),0 0 0 2px #1a1a1a,0 0 0 6px #333,0 0 0 8px #1a1a1a;position:relative;display:flex;flex-direction:column;}
+
+/* ========== Status Bar ========== */
+.status-bar{height:44px;padding:12px 24px 0;display:flex;justify-content:space-between;align-items:center;background:#1F4E79;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;z-index:100;position:relative;}
+.status-bar .notch{width:120px;height:28px;background:#1a1a1a;border-radius:0 0 16px 16px;position:absolute;top:0;left:50%;transform:translateX(-50%);}
+.status-icons{display:flex;gap:4px;align-items:center;}
+.status-icons svg{width:14px;height:14px;fill:#fff;}
+
+/* ========== Content Area ========== */
+.content-area{flex:1;overflow:hidden;position:relative;background:#f5f6fa;}
+.tab-page{position:absolute;top:0;left:0;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;opacity:0;pointer-events:none;transform:translateX(0);transition:opacity .25s,transform .25s;background:#f5f6fa;padding-bottom:0;}
+.tab-page.active{opacity:1;pointer-events:auto;}
+
+/* ========== Sub Pages (slide in) ========== */
+.sub-page{position:absolute;top:0;left:0;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;background:#f5f6fa;z-index:50;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);opacity:0;}
+.sub-page.active{transform:translateX(0);opacity:1;}
+.sub-page .page-header{position:sticky;top:0;z-index:10;background:#1F4E79;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;}
+.sub-page .page-header .back-btn{width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;background:rgba(255,255,255,.15);flex-shrink:0;}
+.sub-page .page-header .back-btn:active{background:rgba(255,255,255,.3);}
+.sub-page .page-header .back-btn svg{width:18px;height:18px;fill:#fff;}
+
+/* ========== Bottom Tab Bar ========== */
+.tab-bar{height:82px;padding-bottom:20px;background:#fff;border-top:1px solid #e8e8e8;display:flex;flex-shrink:0;z-index:90;position:relative;}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:#999;transition:color .2s;-webkit-tap-highlight-color:transparent;}
+.tab-item.active{color:#1F4E79;}
+.tab-item svg{width:24px;height:24px;fill:currentColor;}
+.tab-item span{font-size:10px;font-weight:500;}
+.tab-item .badge{position:absolute;top:6px;right:50%;margin-right:-22px;min-width:16px;height:16px;background:#FF4D4F;color:#fff;font-size:10px;font-weight:600;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+
+/* ========== Common Components ========== */
+.section-title{font-size:15px;font-weight:600;color:#1a1a2e;padding:16px 16px 10px;display:flex;align-items:center;justify-content:space-between;}
+.section-title .more{font-size:12px;color:#999;font-weight:400;cursor:pointer;}
+.card{background:#fff;border-radius:12px;margin:0 12px 10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;border:none;cursor:pointer;transition:all .15s;}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:#1F4E79;color:#fff;}
+.btn-primary:active{background:#163a5c;}
+.btn-outline{background:transparent;color:#1F4E79;border:1.5px solid #1F4E79;}
+.btn-danger{background:#FF4D4F;color:#fff;}
+.btn-success{background:#52C41A;color:#fff;}
+.btn-warning{background:#FAAD14;color:#fff;}
+.btn-block{width:100%;}
+.btn-sm{padding:6px 14px;font-size:12px;border-radius:6px;}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;}
+.tag-danger{background:#fff1f0;color:#FF4D4F;}
+.tag-warning{background:#fffbe6;color:#d48806;}
+.tag-success{background:#f6ffed;color:#52C41A;}
+.tag-info{background:#e6f7ff;color:#1890ff;}
+.tag-gray{background:#f5f5f5;color:#999;}
+
+/* ========== Modal / Overlay ========== */
+.modal-overlay{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;}
+.modal-overlay.active{opacity:1;pointer-events:auto;}
+.modal-content{background:#fff;border-radius:16px 16px 0 0;width:100%;max-height:70%;overflow-y:auto;padding:20px 16px 30px;transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);}
+.modal-overlay.active .modal-content{transform:translateY(0);}
+.modal-handle{width:36px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 16px;}
+
+/* ========== Toast ========== */
+.toast{position:absolute;top:60px;left:50%;transform:translateX(-50%) translateY(-20px);background:rgba(0,0,0,.78);color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;z-index:300;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ============================== */
+/* ========== TAB 1: HOME ======== */
+/* ============================== */
+.home-header{background:linear-gradient(135deg,#1F4E79 0%,#2E75B6 100%);color:#fff;padding:16px 16px 24px;border-radius:0 0 20px 20px;position:relative;}
+.home-header .top-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.home-header .sys-name{font-size:17px;font-weight:700;letter-spacing:.5px;}
+.home-header .bell{position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.15);border-radius:50%;cursor:pointer;}
+.home-header .bell svg{width:20px;height:20px;fill:#fff;}
+.home-header .bell .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;background:#FF4D4F;border-radius:50%;border:1.5px solid #1F4E79;}
+.home-header .greeting{font-size:14px;opacity:.85;margin-bottom:2px;}
+.home-header .user-name{font-size:18px;font-weight:700;}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px;margin-top:-18px;position:relative;z-index:5;}
+.stat-card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;align-items:center;gap:12px;cursor:pointer;transition:transform .15s;}
+.stat-card:active{transform:scale(.97);}
+.stat-card .stat-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.stat-card .stat-icon svg{width:22px;height:22px;fill:#fff;}
+.stat-card .stat-num{font-size:22px;font-weight:700;color:#1a1a2e;line-height:1.1;}
+.stat-card .stat-label{font-size:11px;color:#999;margin-top:2px;}
+.stat-icon.blue{background:linear-gradient(135deg,#1F4E79,#2E75B6);}
+.stat-icon.orange{background:linear-gradient(135deg,#fa8c16,#FAAD14);}
+.stat-icon.red{background:linear-gradient(135deg,#cf1322,#FF4D4F);}
+.stat-icon.green{background:linear-gradient(135deg,#389e0d,#52C41A);}
+
+.task-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f0f0f0;}
+.task-item:last-child{border-bottom:none;}
+.task-item .task-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.task-item .task-info{flex:1;min-width:0;}
+.task-item .task-name{font-size:13px;font-weight:500;color:#1a1a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.task-item .task-meta{font-size:11px;color:#999;margin-top:2px;}
+.task-item .task-arrow{color:#ccc;font-size:16px;flex-shrink:0;}
+
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px 16px;}
+.quick-item{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;padding:10px 0;}
+.quick-item .q-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+.quick-item .q-icon svg{width:22px;height:22px;fill:#fff;}
+.quick-item .q-label{font-size:11px;color:#666;}
+
+/* ============================== */
+/* ======= TAB 2: INSPECT ====== */
+/* ============================== */
+.inspect-header{background:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #f0f0f0;}
+.inspect-header .title{font-size:17px;font-weight:700;color:#1a1a2e;}
+.filter-tabs{display:flex;gap:0;background:#fff;padding:0 12px 10px;}
+.filter-tab{flex:1;text-align:center;padding:8px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;font-weight:500;}
+.filter-tab.active{color:#1F4E79;border-bottom-color:#1F4E79;font-weight:600;}
+
+.task-card{background:#fff;border-radius:12px;margin:0 12px 10px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);cursor:pointer;transition:transform .15s;}
+.task-card:active{transform:scale(.98);}
+.task-card .tc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.task-card .tc-name{font-size:15px;font-weight:600;color:#1a1a2e;flex:1;margin-right:8px;}
+.task-card .tc-date{font-size:11px;color:#999;margin-bottom:6px;}
+.task-card .tc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.task-card .tc-score{font-size:13px;color:#666;}
+.task-card .tc-score b{color:#1F4E79;font-size:15px;}
+
+/* ========== Prepare Page ========== */
+.prepare-section{margin:12px;background:#fff;border-radius:12px;overflow:hidden;}
+.prepare-section .ps-title{padding:12px 14px 8px;font-size:14px;font-weight:600;color:#1a1a2e;display:flex;align-items:center;gap:6px;}
+.prepare-section .ps-body{padding:0 14px 14px;}
+.ps-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px;}
+.ps-row .label{color:#666;}
+.ps-row .value{color:#1a1a2e;font-weight:500;}
+.ps-row .value.down{color:#FF4D4F;}
+.ps-row .value.up{color:#52C41A;}
+
+.focus-list{padding:0 14px 14px;}
+.focus-item{display:flex;align-items:flex-start;gap:8px;padding:8px 0;font-size:13px;color:#333;}
+.focus-item .fi-num{width:20px;height:20px;border-radius:50%;background:#FFF7E6;color:#d48806;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+
+.ai-tip{margin:12px;background:linear-gradient(135deg,#e6f7ff,#f0f5ff);border-radius:12px;padding:12px 14px;border-left:3px solid #2E75B6;font-size:12px;color:#333;line-height:1.6;}
+.ai-tip .ai-label{font-weight:600;color:#1F4E79;margin-bottom:4px;display:flex;align-items:center;gap:4px;}
+
+.offline-badge{display:flex;align-items:center;justify-content:center;gap:4px;padding:8px;font-size:12px;color:#52C41A;font-weight:500;}
+
+/* ========== Guided Check Page ========== */
+.check-progress{background:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f0f0f0;}
+.check-progress .cp-bar{flex:1;height:6px;background:#e8e8e8;border-radius:3px;overflow:hidden;}
+.check-progress .cp-fill{height:100%;background:linear-gradient(90deg,#1F4E79,#2E75B6);border-radius:3px;transition:width .4s;}
+.check-progress .cp-text{font-size:12px;color:#666;font-weight:600;white-space:nowrap;}
+.check-progress .offline-tag{font-size:11px;color:#FAAD14;display:flex;align-items:center;gap:3px;}
+
+.category-header{background:#fff;margin:10px 12px 0;border-radius:12px 12px 0 0;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #f0f0f0;}
+.category-header .ch-left{display:flex;align-items:center;gap:8px;}
+.category-header .ch-name{font-size:14px;font-weight:600;color:#1a1a2e;}
+.category-header .ch-score{font-size:12px;color:#1F4E79;font-weight:600;background:#e6f7ff;padding:2px 8px;border-radius:4px;}
+.category-header .ch-skip{font-size:11px;color:#999;background:#f5f5f5;padding:2px 8px;border-radius:4px;text-decoration:line-through;}
+
+.check-list{background:#fff;margin:0 12px;border-radius:0 0 12px 12px;padding:0 14px 6px;}
+.check-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f8f8f8;cursor:pointer;transition:background .15s;}
+.check-item:last-child{border-bottom:none;}
+.check-item:active{background:#f9f9f9;}
+.check-item .ci-status{width:22px;height:22px;border-radius:50%;border:2px solid #d9d9d9;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;}
+.check-item .ci-status.pass{background:#52C41A;border-color:#52C41A;color:#fff;}
+.check-item .ci-status.fail{background:#FF4D4F;border-color:#FF4D4F;color:#fff;}
+.check-item .ci-status.pending{border-color:#d9d9d9;background:#fff;}
+.check-item .ci-name{flex:1;font-size:13px;color:#333;}
+.check-item .ci-score{font-size:12px;color:#999;flex-shrink:0;}
+.category-item{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f5f5f5;cursor:pointer;transition:background .15s;}
+.category-item:last-child{border-bottom:none;}
+.category-item:active{background:#f9f9f9;}
+.category-item .ci-left{display:flex;align-items:center;gap:10px;}
+.category-item .ci-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.btn-danger{background:linear-gradient(135deg,#FF4D4F,#FF7875);color:#fff;border:none;cursor:pointer;}
+.btn-danger:active{opacity:.85;}
+.check-item .ci-deduct{font-size:11px;color:#FF4D4F;flex-shrink:0;margin-right:4px;}
+.check-item .ci-actions{display:flex;gap:6px;flex-shrink:0;}
+.check-item .ci-actions .ci-btn{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:#f5f5f5;cursor:pointer;}
+.check-item .ci-actions .ci-btn svg{width:14px;height:14px;fill:#666;}
+
+.next-category{margin:0 12px 10px;background:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border:1.5px dashed #d9d9d9;}
+.next-category:active{background:#fafafa;}
+.next-category .nc-name{flex:1;font-size:13px;color:#666;}
+.next-category .nc-score{font-size:12px;color:#999;}
+.next-category .nc-arrow{color:#ccc;font-size:14px;}
+
+.quick-actions-bar{position:sticky;bottom:0;background:#fff;padding:10px 16px;display:flex;gap:10px;border-top:1px solid #f0f0f0;z-index:10;}
+.quick-actions-bar .qa-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px;border-radius:10px;background:#f5f6fa;cursor:pointer;font-size:11px;color:#666;border:none;}
+.quick-actions-bar .qa-btn:active{background:#e8e8e8;}
+.quick-actions-bar .qa-btn svg{width:20px;height:20px;fill:#666;}
+
+/* ========== Check Item Detail ========== */
+.detail-section{margin:12px;background:#fff;border-radius:12px;padding:14px;}
+.detail-section .ds-title{font-size:13px;font-weight:600;color:#1a1a2e;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.radio-group{display:flex;flex-direction:column;gap:10px;}
+.radio-item{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;border-radius:8px;border:1.5px solid #e8e8e8;transition:all .15s;}
+.radio-item.selected{border-color:#1F4E79;background:#f0f7ff;}
+.radio-item .radio-dot{width:18px;height:18px;border-radius:50%;border:2px solid #d9d9d9;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;}
+.radio-item.selected .radio-dot{border-color:#1F4E79;}
+.radio-item.selected .radio-dot::after{content:'';width:10px;height:10px;border-radius:50%;background:#1F4E79;}
+.radio-item .radio-text{font-size:13px;color:#333;}
+
+.form-group{margin-bottom:12px;}
+.form-group .fg-label{font-size:12px;color:#999;margin-bottom:6px;display:block;}
+.form-group input,.form-group textarea,.form-group select{width:100%;padding:10px 12px;border:1.5px solid #e8e8e8;border-radius:8px;font-size:13px;font-family:inherit;outline:none;transition:border-color .2s;background:#fff;}
+.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:#1F4E79;}
+.form-group textarea{resize:none;height:70px;}
+
+.deduct-detail{display:none;margin-top:12px;padding-top:12px;border-top:1px solid #f0f0f0;}
+.deduct-detail.show{display:block;}
+
+.photo-upload{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.photo-upload .photo-item{width:60px;height:60px;border-radius:8px;background:#f0f2f5;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1.5px dashed #d9d9d9;}
+.photo-upload .photo-item svg{width:20px;height:20px;fill:#999;}
+.photo-upload .photo-thumb{width:60px;height:60px;border-radius:8px;object-fit:cover;}
+
+/* ========== Completion Page ========== */
+.completion-icon{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#52C41A,#73d13d);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+.completion-icon svg{width:32px;height:32px;fill:#fff;}
+.completion-title{text-align:center;font-size:18px;font-weight:700;color:#1a1a2e;margin-bottom:4px;}
+.completion-sub{text-align:center;font-size:13px;color:#999;margin-bottom:16px;}
+.score-display{text-align:center;margin:16px 0;}
+.score-display .sd-num{font-size:48px;font-weight:800;color:#1F4E79;line-height:1;}
+.score-display .sd-label{font-size:13px;color:#999;margin-top:4px;}
+.score-display .sd-rate{font-size:16px;font-weight:600;color:#52C41A;margin-top:2px;}
+.report-preview{margin:12px;background:#fff;border-radius:12px;padding:14px;}
+.report-preview .rp-item{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:13px;color:#333;border-bottom:1px solid #f8f8f8;}
+.report-preview .rp-item:last-child{border-bottom:none;}
+.report-preview .rp-item svg{width:16px;height:16px;fill:#2E75B6;flex-shrink:0;}
+
+/* ============================== */
+/* ======= TAB 3: HAZARD ======= */
+/* ============================== */
+.hazard-tabs{display:flex;background:#fff;padding:0 12px;border-bottom:1px solid #f0f0f0;}
+.hazard-tab{flex:1;text-align:center;padding:12px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;font-weight:500;}
+.hazard-tab.active{color:#1F4E79;border-bottom-color:#1F4E79;font-weight:600;}
+.hazard-tab .ht-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;background:#FF4D4F;color:#fff;font-size:10px;border-radius:8px;padding:0 4px;margin-left:4px;vertical-align:middle;}
+
+.hazard-card{background:#fff;border-radius:12px;margin:10px 12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06);cursor:pointer;transition:transform .15s;}
+.hazard-card:active{transform:scale(.98);}
+.hazard-card .hc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.hazard-card .hc-title{font-size:14px;font-weight:600;color:#1a1a2e;flex:1;margin-right:8px;line-height:1.4;}
+.hazard-card .hc-desc{font-size:12px;color:#666;margin-bottom:8px;line-height:1.5;}
+.hazard-card .hc-bottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.hazard-card .hc-project{font-size:11px;color:#999;background:#f5f5f5;padding:2px 8px;border-radius:4px;}
+.hazard-card .hc-date{font-size:11px;color:#999;margin-left:auto;}
+
+/* Hazard Detail */
+.hazard-detail-section{margin:12px;background:#fff;border-radius:12px;padding:14px;}
+.hazard-detail-section .hds-title{font-size:14px;font-weight:600;color:#1a1a2e;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.hazard-detail-section .hds-title svg{width:16px;height:16px;fill:#2E75B6;}
+.ai-plan{background:linear-gradient(135deg,#f6ffed,#e6fffb);border-radius:10px;padding:12px;border-left:3px solid #52C41A;font-size:13px;color:#333;line-height:1.7;margin-top:8px;}
+.ai-plan .ap-label{font-weight:600;color:#389e0d;margin-bottom:4px;font-size:12px;}
+
+.rectify-photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.rectify-photos .rp-add{width:70px;height:70px;border-radius:10px;background:#f5f6fa;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:1.5px dashed #d9d9d9;gap:4px;}
+.rectify-photos .rp-add svg{width:20px;height:20px;fill:#999;}
+.rectify-photos .rp-add span{font-size:10px;color:#999;}
+
+.review-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+.review-compare .rc-box{border-radius:10px;overflow:hidden;border:1.5px solid #e8e8e8;}
+.review-compare .rc-label{font-size:11px;color:#999;text-align:center;padding:6px;background:#fafafa;border-bottom:1px solid #e8e8e8;}
+.review-compare .rc-img{height:100px;background:#f0f2f5;display:flex;align-items:center;justify-content:center;}
+.review-compare .rc-img svg{width:28px;height:28px;fill:#ccc;}
+
+/* ============================== */
+/* ======= TAB 4: PROFILE ====== */
+/* ============================== */
+.profile-header{background:linear-gradient(135deg,#1F4E79 0%,#2E75B6 100%);color:#fff;padding:24px 16px 30px;text-align:center;border-radius:0 0 20px 20px;}
+.profile-avatar{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;border:2px solid rgba(255,255,255,.4);}
+.profile-avatar svg{width:32px;height:32px;fill:#fff;}
+.profile-name{font-size:18px;font-weight:700;margin-bottom:2px;}
+.profile-role{font-size:13px;opacity:.75;}
+
+.menu-group{margin:12px;background:#fff;border-radius:12px;overflow:hidden;}
+.menu-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #f5f5f5;cursor:pointer;transition:background .15s;}
+.menu-item:last-child{border-bottom:none;}
+.menu-item:active{background:#f9f9f9;}
+.menu-item .mi-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.menu-item .mi-icon svg{width:18px;height:18px;fill:#fff;}
+.menu-item .mi-text{flex:1;font-size:14px;color:#333;}
+.menu-item .mi-arrow{color:#ccc;font-size:14px;}
+.menu-item .mi-badge{min-width:16px;height:16px;background:#FF4D4F;color:#fff;font-size:10px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+
+/* ========== AI Chat Page ========== */
+.chat-messages{padding:12px;min-height:300px;}
+.chat-msg{display:flex;gap:8px;margin-bottom:14px;}
+.chat-msg.ai{flex-direction:row;}
+.chat-msg.user{flex-direction:row-reverse;}
+.chat-msg .cm-avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;}
+.chat-msg.ai .cm-avatar{background:#e6f7ff;color:#1F4E79;}
+.chat-msg.user .cm-avatar{background:#1F4E79;color:#fff;}
+.chat-msg .cm-bubble{max-width:75%;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;}
+.chat-msg.ai .cm-bubble{background:#fff;color:#333;border-top-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.chat-msg.user .cm-bubble{background:#1F4E79;color:#fff;border-top-right-radius:4px;}
+.chat-input-bar{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #f0f0f0;position:sticky;bottom:0;}
+.chat-input-bar input{flex:1;padding:10px 14px;border:1.5px solid #e8e8e8;border-radius:20px;font-size:13px;outline:none;}
+.chat-input-bar input:focus{border-color:#1F4E79;}
+.chat-input-bar .send-btn{width:36px;height:36px;border-radius:50%;background:#1F4E79;color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+.chat-input-bar .send-btn svg{width:16px;height:16px;fill:#fff;}
+
+/* ========== Animations ========== */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.fade-in{animation:fadeIn .3s ease-out;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+.pulse{animation:pulse 2s infinite;}
+</style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="notch"></div>
+    <div class="status-icons">
+      <svg viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg>
+    </div>
+  </div>
+
+  <!-- Content Area -->
+  <div class="content-area" id="contentArea">
+
+    <!-- ==================== TAB 1: HOME ==================== -->
+    <div class="tab-page active" id="tabHome">
+      <div class="home-header">
+        <div class="top-row">
+          <div class="sys-name">安全管理巡查系统</div>
+          <div class="bell" onclick="showToast('3条未读消息')">
+            <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            <div class="dot"></div>
+          </div>
+        </div>
+        <div class="greeting">上午好</div>
+        <div class="user-name">张建国</div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card" onclick="switchTab(1)">
+          <div class="stat-icon blue">
+            <svg viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"/></svg>
+          </div>
+          <div>
+            <div class="stat-num">5</div>
+            <div class="stat-label">待办任务</div>
+          </div>
+        </div>
+        <div class="stat-card" onclick="switchTab(1)">
+          <div class="stat-icon orange">
+            <svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
+          </div>
+          <div>
+            <div class="stat-num">2</div>
+            <div class="stat-label">今日巡查</div>
+          </div>
+        </div>
+        <div class="stat-card" onclick="switchTab(2)">
+          <div class="stat-icon red">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+          </div>
+          <div>
+            <div class="stat-num">8</div>
+            <div class="stat-label">未处理隐患</div>
+          </div>
+        </div>
+        <div class="stat-card" onclick="switchTab(2)">
+          <div class="stat-icon green">
+            <svg viewBox="0 0 24 24"><path d="M12.45 16h2.09L9.43 3H7.86L2.75 16h2.09l1.22-3h5.17l1.22 3zm-5.83-5L8.65 5.48 10.68 11H6.62zM21.38 16l-2.38-7h-2.09l2.38 7h2.09z"/></svg>
+          </div>
+          <div>
+            <div class="stat-num">3</div>
+            <div class="stat-label">待复查</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">待办任务 <span class="more" onclick="switchTab(1)">查看全部 &gt;</span></div>
+      <div class="card">
+        <div class="task-item" onclick="switchTab(1);setTimeout(()=>openPage('pagePrepare'),300)">
+          <div class="task-dot" style="background:#FF4D4F"></div>
+          <div class="task-info">
+            <div class="task-name">华润城润府三期项目巡查</div>
+            <div class="task-meta">计划日期：今天 | 特区A类（F）</div>
+          </div>
+          <div class="task-arrow">&gt;</div>
+        </div>
+        <div class="task-item" onclick="switchTab(1);setTimeout(()=>openPage('pagePrepare'),300)">
+          <div class="task-dot" style="background:#FAAD14"></div>
+          <div class="task-info">
+            <div class="task-name">万科云城项目安全巡查</div>
+            <div class="task-meta">计划日期：明天 | 特区B类（C）</div>
+          </div>
+          <div class="task-arrow">&gt;</div>
+        </div>
+        <div class="task-item" onclick="switchTab(2)">
+          <div class="task-dot" style="background:#FF4D4F"></div>
+          <div class="task-info">
+            <div class="task-name">I级隐患复查 - 深基坑支护</div>
+            <div class="task-meta">截止日期：明天 | 华润城润府三期</div>
+          </div>
+          <div class="task-arrow">&gt;</div>
+        </div>
+        <div class="task-item" onclick="switchTab(2)">
+          <div class="task-dot" style="background:#FAAD14"></div>
+          <div class="task-info">
+            <div class="task-name">II级隐患复查 - 脚手架连墙件</div>
+            <div class="task-meta">截止日期：03-18 | 万科云城</div>
+          </div>
+          <div class="task-arrow">&gt;</div>
+        </div>
+        <div class="task-item" onclick="switchTab(1)">
+          <div class="task-dot" style="background:#52C41A"></div>
+          <div class="task-info">
+            <div class="task-name">中海天钻项目巡查</div>
+            <div class="task-meta">计划日期：03-20 | 特区A类（F）</div>
+          </div>
+          <div class="task-arrow">&gt;</div>
+        </div>
+      </div>
+
+      <div class="section-title">快捷入口</div>
+      <div class="quick-grid">
+        <div class="quick-item" onclick="switchTab(1);setTimeout(()=>openPage('pagePrepare'),300)">
+          <div class="q-icon" style="background:linear-gradient(135deg,#1F4E79,#2E75B6)">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          </div>
+          <span class="q-label">开始巡查</span>
+        </div>
+        <div class="quick-item" onclick="switchTab(2)">
+          <div class="q-icon" style="background:linear-gradient(135deg,#cf1322,#FF4D4F)">
+            <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          </div>
+          <span class="q-label">隐患上报</span>
+        </div>
+        <div class="quick-item" onclick="openPage('pageAI')">
+          <div class="q-icon" style="background:linear-gradient(135deg,#722ed1,#9254de)">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+          </div>
+          <span class="q-label">AI助手</span>
+        </div>
+        <div class="quick-item" onclick="openPage('pageOffline')">
+          <div class="q-icon" style="background:linear-gradient(135deg,#595959,#8c8c8c)">
+            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+          </div>
+          <span class="q-label">离线数据</span>
+        </div>
+      </div>
+      <div style="height:20px"></div>
+    </div>
+
+    <!-- ==================== TAB 2: INSPECT ==================== -->
+    <div class="tab-page" id="tabInspect">
+      <div class="inspect-header">
+        <div class="title">巡查任务</div>
+        <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#52C41A;cursor:pointer" onclick="showToast('数据已同步')">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#52C41A"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+          已同步
+        </div>
+      </div>
+      <div class="filter-tabs">
+        <div class="filter-tab active" onclick="setFilter(this)">今日</div>
+        <div class="filter-tab" onclick="setFilter(this)">本周</div>
+        <div class="filter-tab" onclick="setFilter(this)">全部</div>
+      </div>
+
+      <div style="padding-top:10px">
+        <div class="task-card" onclick="openPage('pagePrepare')">
+          <div class="tc-top">
+            <div class="tc-name">华润城润府三期</div>
+            <span class="tag tag-danger">紧急</span>
+          </div>
+          <div class="tc-date">计划日期：2026-03-15（今天）</div>
+          <div class="tc-row">
+            <span class="tag tag-info">特区A类（F）</span>
+            <span class="tc-score">上次评分：<b>82.3</b>分</span>
+          </div>
+        </div>
+
+        <div class="task-card" onclick="openPage('pageInspectionDetail')">
+          <div class="tc-top">
+            <div class="tc-name">万科云城项目</div>
+            <span class="tag tag-warning">进行中</span>
+          </div>
+          <div class="tc-date">计划日期：2026-03-16（明天）</div>
+          <div class="tc-row">
+            <span class="tag tag-info">特区B类（C）</span>
+            <span class="tc-score">上次评分：<b>91.0</b>分</span>
+          </div>
+        </div>
+
+        <div class="task-card" onclick="openPage('pagePrepare')">
+          <div class="tc-top">
+            <div class="tc-name">中海天钻项目</div>
+            <span class="tag tag-gray">待开始</span>
+          </div>
+          <div class="tc-date">计划日期：2026-03-20</div>
+          <div class="tc-row">
+            <span class="tag tag-info">特区A类（F）</span>
+            <span class="tc-score">上次评分：<b>76.5</b>分</span>
+          </div>
+        </div>
+
+        <div class="task-card" onclick="openPage('pagePrepare')">
+          <div class="tc-top">
+            <div class="tc-name">保利天悦花园</div>
+            <span class="tag tag-success">已完成</span>
+          </div>
+          <div class="tc-date">完成日期：2026-03-12</div>
+          <div class="tc-row">
+            <span class="tag tag-info">特区B类（C）</span>
+            <span class="tc-score">本次评分：<b>88.7</b>分</span>
+          </div>
+        </div>
+
+        <div class="task-card" onclick="openPage('pagePrepare')">
+          <div class="tc-top">
+            <div class="tc-name">招商蛇口太子湾</div>
+            <span class="tag tag-success">已完成</span>
+          </div>
+          <div class="tc-date">完成日期：2026-03-10</div>
+          <div class="tc-row">
+            <span class="tag tag-info">特区A类（F）</span>
+            <span class="tc-score">本次评分：<b>95.2</b>分</span>
+          </div>
+        </div>
+      </div>
+      <div style="height:20px"></div>
+    </div>
+
+    <!-- ==================== TAB 3: HAZARD ==================== -->
+    <div class="tab-page" id="tabHazard">
+      <div class="inspect-header">
+        <div class="title">隐患管理</div>
+      </div>
+      <div class="hazard-tabs">
+        <div class="hazard-tab active" onclick="setHazardTab(this,0)">待整改<span class="ht-badge">5</span></div>
+        <div class="hazard-tab" onclick="setHazardTab(this,1)">待复查<span class="ht-badge">3</span></div>
+        <div class="hazard-tab" onclick="setHazardTab(this,2)">已完成</div>
+      </div>
+
+      <div id="hazardList0" class="hazard-list">
+        <div class="hazard-card" onclick="openPage('pageHazardDetail')">
+          <div class="hc-top">
+            <div class="hc-title">脚手架连墙件间距超标</div>
+            <span class="tag tag-danger">I级</span>
+          </div>
+          <div class="hc-desc">1.4.2连墙件设置：发现3处连墙件间距超过规范要求，最大偏差达1.2m</div>
+          <div class="hc-bottom">
+            <span class="hc-project">华润城润府三期</span>
+            <span class="hc-date">2026-03-14</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageHazardDetail')">
+          <div class="hc-top">
+            <div class="hc-title">深基坑支护位移异常</div>
+            <span class="tag tag-danger">I级</span>
+          </div>
+          <div class="hc-desc">1.3.1基坑支护：监测数据显示CX-03号测点累计位移达预警值85%</div>
+          <div class="hc-bottom">
+            <span class="hc-project">华润城润府三期</span>
+            <span class="hc-date">2026-03-14</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageHazardDetail')">
+          <div class="hc-top">
+            <div class="hc-title">临边防护栏杆缺失</div>
+            <span class="tag tag-warning">II级</span>
+          </div>
+          <div class="hc-desc">1.4.4临边防护：3层结构施工区域南侧临边防护栏杆缺失约8m</div>
+          <div class="hc-bottom">
+            <span class="hc-project">万科云城项目</span>
+            <span class="hc-date">2026-03-13</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageHazardDetail')">
+          <div class="hc-top">
+            <div class="hc-title">临时用电线路敷设不规范</div>
+            <span class="tag tag-warning">II级</span>
+          </div>
+          <div class="hc-desc">1.7.3临时用电：发现2处电缆直接拖地敷设，未采取保护措施</div>
+          <div class="hc-bottom">
+            <span class="hc-project">中海天钻项目</span>
+            <span class="hc-date">2026-03-12</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageHazardDetail')">
+          <div class="hc-top">
+            <div class="hc-title">灭火器配置不足</div>
+            <span class="tag" style="background:#fff7e6;color:#d48806">III级</span>
+          </div>
+          <div class="hc-desc">2.1.1消防设施：5层施工区域灭火器配置数量不足，缺少4具</div>
+          <div class="hc-bottom">
+            <span class="hc-project">华润城润府三期</span>
+            <span class="hc-date">2026-03-12</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="hazardList1" class="hazard-list" style="display:none">
+        <div class="hazard-card" onclick="openPage('pageReview')">
+          <div class="hc-top">
+            <div class="hc-title">脚手架连墙件间距超标</div>
+            <span class="tag tag-danger">I级</span>
+          </div>
+          <div class="hc-desc">施工单位已提交整改报告，待现场复查确认</div>
+          <div class="hc-bottom">
+            <span class="hc-project">华润城润府三期</span>
+            <span class="hc-date">整改截止：2026-03-17</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageReview')">
+          <div class="hc-top">
+            <div class="hc-title">深基坑支护位移异常</div>
+            <span class="tag tag-danger">I级</span>
+          </div>
+          <div class="hc-desc">加固方案已实施，待监测数据确认</div>
+          <div class="hc-bottom">
+            <span class="hc-project">华润城润府三期</span>
+            <span class="hc-date">整改截止：2026-03-18</span>
+          </div>
+        </div>
+        <div class="hazard-card" onclick="openPage('pageReview')">
+          <div class="hc-top">
+            <div class="hc-title">临边防护栏杆缺失</div>
+            <span class="tag tag-warning">II级</span>
+          </div>
+          <div class="hc-desc">施工单位已完成整改，上传了整改照片</div>
+          <div class="hc-bottom">
+            <span class="hc-project">万科云城项目</span>
+            <span class="hc-date">整改截止：2026-03-16</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="hazardList2" class="hazard-list" style="display:none">
+        <div class="hazard-card">
+          <div class="hc-top">
+            <div class="hc-title">塔吊基础积水</div>
+            <span class="tag" style="background:#fff7e6;color:#d48806">III级</span>
+            <span class="tag tag-success" style="margin-left:6px">已闭合</span>
+          </div>
+          <div class="hc-desc">已排水并增设排水沟，复查通过</div>
+          <div class="hc-bottom">
+            <span class="hc-project">保利天悦花园</span>
+            <span class="hc-date">2026-03-10 闭合</span>
+          </div>
+        </div>
+        <div class="hazard-card">
+          <div class="hc-top">
+            <div class="hc-title">安全网破损</div>
+            <span class="tag tag-warning">II级</span>
+            <span class="tag tag-success" style="margin-left:6px">已闭合</span>
+          </div>
+          <div class="hc-desc">已更换破损安全网，复查通过</div>
+          <div class="hc-bottom">
+            <span class="hc-project">招商蛇口太子湾</span>
+            <span class="hc-date">2026-03-08 闭合</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: PROFILE ==================== -->
+    <div class="tab-page" id="tabProfile">
+      <div class="profile-header">
+        <div class="profile-avatar">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </div>
+        <div class="profile-name">张建国</div>
+        <div class="profile-role">高级安全巡查员 | 编号 SZ-2024-0156</div>
+      </div>
+
+      <div class="menu-group">
+        <div class="menu-item" onclick="openPage('pageAI')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#722ed1,#9254de)">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+          </div>
+          <div class="mi-text">AI智能助手</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+        <div class="menu-item" onclick="showToast('消息中心')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#1F4E79,#2E75B6)">
+            <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          </div>
+          <div class="mi-text">消息中心</div>
+          <div class="mi-badge">3</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+      </div>
+
+      <div class="menu-group">
+        <div class="menu-item" onclick="showToast('巡查记录')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#1890ff,#40a9ff)">
+            <svg viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"/></svg>
+          </div>
+          <div class="mi-text">巡查记录</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+        <div class="menu-item" onclick="switchTab(2)">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#cf1322,#FF4D4F)">
+            <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          </div>
+          <div class="mi-text">历史隐患</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+        <div class="menu-item" onclick="openPage('pageOffline')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#595959,#8c8c8c)">
+            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+          </div>
+          <div class="mi-text">离线数据</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+      </div>
+
+      <div class="menu-group">
+        <div class="menu-item" onclick="showToast('设置')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#8c8c8c,#bfbfbf)">
+            <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+          </div>
+          <div class="mi-text">设置</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+        <div class="menu-item" onclick="showToast('关于')">
+          <div class="mi-icon" style="background:linear-gradient(135deg,#13c2c2,#36cfc9)">
+            <svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
+          </div>
+          <div class="mi-text">关于</div>
+          <div class="mi-arrow">&gt;</div>
+        </div>
+      </div>
+      <div style="height:20px"></div>
+    </div>
+
+    <!-- ==================== SUB PAGES ==================== -->
+
+    <!-- ===== Inspection Detail Page (巡查详情) ===== -->
+    <div class="sub-page" id="pageInspectionDetail">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageInspectionDetail')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        巡查详情
+      </div>
+
+      <div style="padding:12px 16px 0">
+        <div class="card fade-in" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <div style="font-size:16px;font-weight:700;color:#1a1a2e">阳光花园二期·A区3号楼</div>
+          </div>
+          <div class="ps-row"><span class="label">巡查类型</span><span class="value">日常安全巡查</span></div>
+          <div class="ps-row"><span class="label">巡查时间</span><span class="value">2026-04-21 10:00</span></div>
+          <div class="ps-row"><span class="label">巡查人员</span><span class="value">张安全</span></div>
+          <div class="ps-row">
+            <span class="label">项目状态</span>
+            <span class="value"><span class="tag tag-warning">进行中</span></span>
+          </div>
+        </div>
+
+        <!-- Inspection Categories -->
+        <div class="card fade-in" style="margin-bottom:12px">
+          <div class="ds-title" style="margin-bottom:12px">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#1F4E79"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+            检查分类
+          </div>
+
+          <div class="category-item" onclick="openPage('pageGuidedCheck')">
+            <div class="ci-left">
+              <div class="ci-dot" style="background:#52C41A"></div>
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1a1a2e">一、安全管理</div>
+                <div style="font-size:11px;color:#999;margin-top:2px">4项检查点</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:12px;color:#52C41A;font-weight:600">4/4</span>
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+          </div>
+
+          <div class="category-item" onclick="openPage('pageGuidedCheck')">
+            <div class="ci-left">
+              <div class="ci-dot" style="background:#52C41A"></div>
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1a1a2e">二、文明施工</div>
+                <div style="font-size:11px;color:#999;margin-top:2px">3项检查点</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:12px;color:#52C41A;font-weight:600">3/3</span>
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+          </div>
+
+          <div class="category-item" onclick="openPage('pageGuidedCheck')">
+            <div class="ci-left">
+              <div class="ci-dot" style="background:#FAAD14"></div>
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1a1a2e">三、脚手架工程</div>
+                <div style="font-size:11px;color:#999;margin-top:2px">3项检查点</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:12px;color:#FAAD14;font-weight:600">1/3</span>
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+          </div>
+
+          <div class="category-item" onclick="openPage('pageGuidedCheck')">
+            <div class="ci-left">
+              <div class="ci-dot" style="background:#d9d9d9"></div>
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#1a1a2e">四、高处作业</div>
+                <div style="font-size:11px;color:#999;margin-top:2px">3项检查点</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:12px;color:#999;font-weight:600">0/3</span>
+              <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hazard Summary -->
+        <div class="card fade-in" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-size:13px;color:#666">已发现隐患</div>
+            <div style="font-size:18px;font-weight:700;color:#FF4D4F">2<span style="font-size:12px;color:#999;font-weight:400"> 项</span></div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:6px">
+            <span class="tag tag-danger" style="font-size:10px">C类 1项</span>
+            <span class="tag tag-warning" style="font-size:10px">D类 1项</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Action Buttons -->
+      <div style="position:sticky;bottom:0;left:0;right:0;padding:12px 16px;background:#fff;border-top:1px solid #f0f0f0;display:flex;gap:10px;z-index:5">
+        <button class="btn btn-danger" style="flex:1;border-radius:12px;padding:14px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px" onclick="openPage('pageHazardReport')">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:#fff"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          上报隐患
+        </button>
+        <button class="btn btn-primary" style="flex:1;border-radius:12px;padding:14px;font-size:15px" onclick="openPage('pageCompletion')">
+          提交巡查报告
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Hazard Report Page (隐患上报 - 独立入口) ===== -->
+    <div class="sub-page" id="pageHazardReport">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageHazardReport')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        上报隐患
+      </div>
+
+      <!-- Step 1: Select Category -->
+      <div id="hrStep1" class="fade-in">
+        <div class="detail-section">
+          <div class="ds-title">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#1F4E79"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+            第一步：选择检查分类
+          </div>
+          <div style="font-size:12px;color:#999;margin-bottom:10px">选择隐患所属的检查分类</div>
+
+          <div class="category-item" onclick="hrSelectCategory(this, '安全管理')">
+            <div class="ci-left">
+              <div style="width:8px;height:8px;border-radius:50%;background:#1F4E79;flex-shrink:0"></div>
+              <span style="font-size:14px;color:#1a1a2e">一、安全管理</span>
+            </div>
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </div>
+          <div class="category-item" onclick="hrSelectCategory(this, '文明施工')">
+            <div class="ci-left">
+              <div style="width:8px;height:8px;border-radius:50%;background:#1F4E79;flex-shrink:0"></div>
+              <span style="font-size:14px;color:#1a1a2e">二、文明施工</span>
+            </div>
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </div>
+          <div class="category-item" onclick="hrSelectCategory(this, '脚手架工程')">
+            <div class="ci-left">
+              <div style="width:8px;height:8px;border-radius:50%;background:#1F4E79;flex-shrink:0"></div>
+              <span style="font-size:14px;color:#1a1a2e">三、脚手架工程</span>
+            </div>
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </div>
+          <div class="category-item" onclick="hrSelectCategory(this, '高处作业')">
+            <div class="ci-left">
+              <div style="width:8px;height:8px;border-radius:50%;background:#1F4E79;flex-shrink:0"></div>
+              <span style="font-size:14px;color:#1a1a2e">四、高处作业</span>
+            </div>
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#ccc"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Select Check Item -->
+      <div id="hrStep2" style="display:none">
+        <div class="detail-section fade-in">
+          <div class="ds-title" style="display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#999;cursor:pointer" onclick="hrBackTo(1)"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            第二步：选择检查项
+          </div>
+          <div style="font-size:12px;color:#999;margin-bottom:10px">当前分类：<b id="hrCategoryName" style="color:#1F4E79">脚手架工程</b></div>
+
+          <div class="check-item" onclick="hrSelectCheckItem(this, '1.4.1 架体基础', 5)">
+            <div class="ci-status pending"></div>
+            <div class="ci-name">1.4.1 架体基础</div>
+            <div class="ci-score">5分</div>
+          </div>
+          <div class="check-item" onclick="hrSelectCheckItem(this, '1.4.2 连墙件设置', 5)">
+            <div class="ci-status pending"></div>
+            <div class="ci-name">1.4.2 连墙件设置</div>
+            <div class="ci-score">5分</div>
+          </div>
+          <div class="check-item" onclick="hrSelectCheckItem(this, '1.4.3 安全网铺设', 5)">
+            <div class="ci-status pending"></div>
+            <div class="ci-name">1.4.3 安全网铺设</div>
+            <div class="ci-score">5分</div>
+          </div>
+          <div class="check-item" onclick="hrSelectCheckItem(this, '1.4.4 临边防护', 5)">
+            <div class="ci-status pending"></div>
+            <div class="ci-name">1.4.4 临边防护</div>
+            <div class="ci-score">5分</div>
+          </div>
+          <div class="check-item" onclick="hrSelectCheckItem(this, '1.4.5 架体稳定性', 5)">
+            <div class="ci-status pending"></div>
+            <div class="ci-name">1.4.5 架体稳定性</div>
+            <div class="ci-score">5分</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Select Problem Template -->
+      <div id="hrStep3" style="display:none">
+        <div class="detail-section fade-in">
+          <div class="ds-title" style="display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#999;cursor:pointer" onclick="hrBackTo(2)"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            第三步：选择问题类型
+          </div>
+          <div style="font-size:12px;color:#999;margin-bottom:4px">检查项：<b id="hrCheckItemName" style="color:#1F4E79">1.4.3 安全网铺设</b>（应得<span id="hrCheckItemScore">5</span>分）</div>
+          <div style="font-size:11px;color:#999;margin-bottom:10px">以下问题模板由巡查体系预配置，选择后自动带入描述、扣分等信息</div>
+
+          <!-- Template 1 -->
+          <div class="problem-template" onclick="hrSelectTemplate(this, 0)" style="border:1px solid #eee;border-radius:10px;padding:12px;background:#fff;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网破损或未按要求设置</div>
+              <span class="tag tag-danger" style="font-size:10px">C类</span>
+            </div>
+            <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+              3层至4层外架安全网多处破损，存在坠物风险
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#999">
+              <span>扣分：<b style="color:#FF4D4F;font-size:13px">-3分</b></span>
+              <span>整改期限：<b>3天</b></span>
+            </div>
+            <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+              📋 整改建议：立即更换破损安全网，确保密目式安全网封闭严密，网间连接牢固
+            </div>
+          </div>
+
+          <!-- Template 2 -->
+          <div class="problem-template" onclick="hrSelectTemplate(this, 1)" style="border:1px solid #eee;border-radius:10px;padding:12px;background:#fff;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网未按规范张挂</div>
+              <span class="tag tag-warning" style="font-size:10px">D类</span>
+            </div>
+            <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+              外架安全网张挂不严密，底部与建筑物之间间隙超过规范要求
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#999">
+              <span>扣分：<b style="color:#FF4D4F;font-size:13px">-2分</b></span>
+              <span>整改期限：<b>3天</b></span>
+            </div>
+            <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+              📋 整改建议：按规范要求重新张挂安全网，确保网与建筑物之间无间隙
+            </div>
+          </div>
+
+          <!-- Template 3 -->
+          <div class="problem-template" onclick="hrSelectTemplate(this, 2)" style="border:1px solid #eee;border-radius:10px;padding:12px;background:#fff;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网材质不合格</div>
+              <span class="tag tag-warning" style="font-size:10px">D类</span>
+            </div>
+            <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+              使用不合格安全网，阻燃性能不满足规范要求
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#999">
+              <span>扣分：<b style="color:#FF4D4F;font-size:13px">-2分</b></span>
+              <span>整改期限：<b>5天</b></span>
+            </div>
+            <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+              📋 整改建议：立即更换为符合阻燃标准的安全网，提供合格证明文件
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Confirm & Photo -->
+      <div id="hrStep4" style="display:none">
+        <div class="detail-section fade-in">
+          <div class="ds-title" style="display:flex;align-items:center;gap:6px">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#999;cursor:pointer" onclick="hrBackTo(3)"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            第四步：确认并拍照
+          </div>
+          <div style="font-size:12px;color:#999;margin-bottom:4px">检查项：<b id="hrConfirmItemName" style="color:#1F4E79">1.4.3 安全网铺设</b></div>
+          <div style="font-size:12px;color:#999;margin-bottom:10px">问题类型：<b id="hrConfirmTemplateName" style="color:#FF4D4F">安全网破损或未按要求设置</b></div>
+
+          <div style="font-size:12px;color:#999;margin-bottom:8px;display:flex;align-items:center;gap:4px">
+            <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#52C41A"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            以下信息已从体系模板自动带入
+          </div>
+          <div class="form-group">
+            <label class="fg-label">问题描述 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <textarea readonly id="hrDesc" style="background:#f8f9fa;color:#333;border-color:#e0e0e0">3层至4层外架安全网多处破损，存在坠物风险</textarea>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">隐患等级 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div id="hrLevel" style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:8px">
+              <span class="tag tag-danger" style="font-size:12px">C类 - 较大隐患</span>
+              <span style="font-size:11px;color:#999">（体系配置）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">扣分 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div id="hrDeduct" style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#FFF1F0;border:1px solid #FFCCC7;border-radius:8px">
+              <span style="font-size:18px;font-weight:700;color:#FF4D4F">-3</span>
+              <span style="font-size:12px;color:#999">分（体系配置，满分5分）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">整改建议 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <textarea readonly id="hrSuggestion" style="background:#f8f9fa;color:#333;border-color:#e0e0e0">立即更换破损安全网，确保密目式安全网封闭严密，网间连接牢固</textarea>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">整改期限 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div id="hrDeadline" style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:8px">
+              <span style="font-size:14px;font-weight:600;color:#1a1a2e">3天</span>
+              <span style="font-size:12px;color:#999">（截止：2026-04-24）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">责任方</label>
+            <select>
+              <option selected>施工单位</option>
+              <option>监理单位</option>
+              <option>建设单位</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">现场照片 <span style="color:#FF4D4F;font-size:10px">* 必填</span></label>
+            <div class="photo-upload">
+              <div class="photo-item" onclick="showToast('拍照上传')">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="padding:12px 16px 30px">
+          <button class="btn btn-primary btn-block" style="padding:14px;border-radius:12px" onclick="showToast('隐患上报成功！已扣3分');closePage('pageHazardReport')">
+            确认上报（-3分）
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Prepare Page ===== -->
+    <div class="sub-page" id="pagePrepare">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pagePrepare')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        华润城润府三期
+      </div>
+
+      <div class="prepare-section fade-in">
+        <div class="ps-title">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#2E75B6"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          项目概览
+        </div>
+        <div class="ps-body">
+          <div class="ps-row"><span class="label">上次评分</span><span class="value down">82.3分（↓6.2分）</span></div>
+          <div class="ps-row"><span class="label">上次问题</span><span class="value" style="color:#FF4D4F">12项（3项未闭合）</span></div>
+          <div class="ps-row"><span class="label">巡查日期</span><span class="value">2026-03-15</span></div>
+          <div class="ps-row"><span class="label">关联体系</span><span class="value">特区A类（F）</span></div>
+        </div>
+      </div>
+
+      <div class="prepare-section fade-in">
+        <div class="ps-title" style="color:#d48806">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#FAAD14"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          本次巡查重点
+        </div>
+        <div class="focus-list">
+          <div class="focus-item">
+            <div class="fi-num">1</div>
+            <div><b>脚手架工程</b> - 上次得分率仅52%，连续两次下降</div>
+          </div>
+          <div class="focus-item">
+            <div class="fi-num">2</div>
+            <div><b>深基坑工程</b> - 新增危大工程，首次纳入检查</div>
+          </div>
+          <div class="focus-item">
+            <div class="fi-num">3</div>
+            <div><b>上次I级隐患复查</b>（2项）- 连墙件、基坑支护</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="prepare-section fade-in">
+        <div class="ps-title">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#52C41A"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"/></svg>
+          本次检查概览
+        </div>
+        <div class="ps-body">
+          <div class="ps-row"><span class="label">检查项</span><span class="value">38/42项（4项甩项）</span></div>
+          <div class="ps-row"><span class="label">预计用时</span><span class="value">约2小时</span></div>
+          <div class="ps-row"><span class="label">甩项说明</span><span class="value" style="font-size:12px">深基坑工程(15分)、附着式升降脚手架(10分)</span></div>
+        </div>
+      </div>
+
+      <div class="ai-tip fade-in">
+        <div class="ai-label">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#1F4E79;vertical-align:middle"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          AI分析建议
+        </div>
+        基于该项目近3次巡查数据，脚手架工程连续得分率下降（68%→60%→52%），建议重点关注连墙件设置和架体稳定性。深基坑工程为新增危大工程，请确认专项施工方案审批情况。
+      </div>
+
+      <div class="offline-badge fade-in">
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#52C41A"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+        离线数据已就绪
+      </div>
+
+      <div style="padding:12px 16px 30px">
+        <button class="btn btn-primary btn-block" style="padding:14px;font-size:16px;border-radius:12px" onclick="openPage('pageGuidedCheck')">
+          <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff"><path d="M8 5v14l11-7z"/></svg>
+          开始巡查
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Guided Check Page ===== -->
+    <div class="sub-page" id="pageGuidedCheck">
+      <div class="page-header" style="padding:8px 16px;">
+        <div class="back-btn" onclick="closePage('pageGuidedCheck')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        <span style="flex:1;font-size:14px">华润城润府三期</span>
+        <span class="offline-tag">
+          <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#FAAD14"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></svg>
+          离线
+        </span>
+      </div>
+
+      <div class="check-progress">
+        <div class="cp-bar"><div class="cp-fill" id="progressFill" style="width:65%"></div></div>
+        <div class="cp-text" id="progressText">65%</div>
+      </div>
+
+      <!-- Current Category -->
+      <div class="category-header">
+        <div class="ch-left">
+          <span class="ch-name">1.4 脚手架工程</span>
+        </div>
+        <span class="ch-score">55分</span>
+      </div>
+      <div class="check-list">
+        <div class="check-item" onclick="openPage('pageCheckItem')">
+          <div class="ci-status pass">&#10003;</div>
+          <div class="ci-name">1.4.1 脚手架搭设规范</div>
+          <div class="ci-score">10分</div>
+        </div>
+        <div class="check-item" onclick="openPage('pageCheckItem')">
+          <div class="ci-status pass">&#10003;</div>
+          <div class="ci-name">1.4.2 连墙件设置</div>
+          <div class="ci-score">5分</div>
+        </div>
+        <div class="check-item" onclick="openPage('pageCheckItem')">
+          <div class="ci-status fail">&#10007;</div>
+          <div class="ci-name">1.4.3 安全网铺设</div>
+          <div class="ci-deduct">-2分</div>
+          <div class="ci-score">5分</div>
+          <div class="ci-actions">
+            <div class="ci-btn" onclick="event.stopPropagation();showToast('查看问题详情')">
+              <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+            </div>
+            <div class="ci-btn" onclick="event.stopPropagation();showToast('拍照')">
+              <svg viewBox="0 0 24 24"><path d="M12 12m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="check-item" onclick="openPage('pageCheckItem')">
+          <div class="ci-status pending"></div>
+          <div class="ci-name">1.4.4 临边防护</div>
+          <div class="ci-score">5分</div>
+        </div>
+        <div class="check-item" onclick="openPage('pageCheckItem')">
+          <div class="ci-status pending"></div>
+          <div class="ci-name">1.4.5 架体稳定性</div>
+          <div class="ci-score">5分</div>
+        </div>
+      </div>
+
+      <!-- Next Categories -->
+      <div style="padding:8px 16px 4px;font-size:12px;color:#999;font-weight:500;">下一分类</div>
+      <div class="next-category" onclick="openModal('modalSkip')">
+        <span class="nc-name">1.5 附着式升降脚手架</span>
+        <span class="nc-score" style="text-decoration:line-through">44分</span>
+        <span class="tag tag-gray" style="font-size:10px">甩项</span>
+        <span class="nc-arrow">&gt;</span>
+      </div>
+      <div class="next-category" onclick="showToast('切换到模板支撑体系')">
+        <span class="nc-name">1.6 模板支撑体系</span>
+        <span class="nc-score">32分</span>
+        <span class="nc-arrow">&gt;</span>
+      </div>
+      <div class="next-category" onclick="showToast('切换到高处作业')">
+        <span class="nc-name">1.7 高处作业</span>
+        <span class="nc-score">28分</span>
+        <span class="nc-arrow">&gt;</span>
+      </div>
+
+      <!-- AI Tip -->
+      <div class="ai-tip" style="margin:10px 12px">
+        <div class="ai-label">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:#1F4E79;vertical-align:middle"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          AI提示
+        </div>
+        该区域上次得分率52%，建议重点检查连墙件间距设置（1.4.2）和架体稳定性（1.4.5），这两项上次均被扣分。
+      </div>
+
+      <div style="height:70px"></div>
+
+      <!-- Quick Actions Bar -->
+      <div class="quick-actions-bar">
+        <button class="qa-btn" onclick="showToast('打开相机')">
+          <svg viewBox="0 0 24 24"><path d="M12 12m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z"/></svg>
+          拍照
+        </button>
+        <button class="qa-btn" onclick="showToast('语音录入')">
+          <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
+          语音
+        </button>
+        <button class="qa-btn" onclick="switchTab(2);closeAllPages()">
+          <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          上报隐患
+        </button>
+        <button class="qa-btn" onclick="openPage('pageCompletion')">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          完成
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Check Item Detail Page ===== -->
+    <div class="sub-page" id="pageCheckItem">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageCheckItem')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        1.4.3 安全网铺设
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="ps-row"><span class="label">应得分</span><span class="value">5分</span></div>
+        <div class="ps-row"><span class="label">所属分类</span><span class="value">1.4 脚手架工程</span></div>
+        <div class="ps-row"><span class="label">规范条文</span><span class="value">JGJ130-2011 第6.3节</span></div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="ds-title">检查状态</div>
+        <div class="radio-group">
+          <div class="radio-item" onclick="selectRadio(this,'normal')">
+            <div class="radio-dot"></div>
+            <div class="radio-text">正常（满分）</div>
+          </div>
+          <div class="radio-item selected" onclick="selectRadio(this,'problem')">
+            <div class="radio-dot"></div>
+            <div class="radio-text">有问题（扣分）</div>
+          </div>
+          <div class="radio-item" onclick="selectRadio(this,'skip')">
+            <div class="radio-dot"></div>
+            <div class="radio-text">甩项（不检查）</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Problem Template Selection (auto-populated from inspection system) -->
+      <div class="detail-section fade-in deduct-detail show" id="deductDetail">
+        <div class="ds-title">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#FF4D4F"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          选择问题类型（来自体系配置）
+        </div>
+        <div style="font-size:12px;color:#999;margin-bottom:10px">以下问题模板由巡查体系预配置，选择后自动带入描述、扣分等信息</div>
+
+        <!-- Template 1 - Selected -->
+        <div class="problem-template selected" onclick="selectTemplate(this)" style="border:2px solid #1F4E79;background:#F0F5FA">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网破损或未按要求设置</div>
+            <span class="tag tag-danger" style="font-size:10px">C类</span>
+          </div>
+          <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+            3层至4层外架安全网多处破损，存在坠物风险
+          </div>
+          <div style="display:flex;gap:12px;font-size:11px;color:#999">
+            <span>扣分：<b style="color:#FF4D4F;font-size:13px">-3分</b></span>
+            <span>整改期限：<b>3天</b></span>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+            📋 整改建议：立即更换破损安全网，确保密目式安全网封闭严密，网间连接牢固
+          </div>
+        </div>
+
+        <!-- Template 2 -->
+        <div class="problem-template" onclick="selectTemplate(this)" style="margin-top:8px;border:1px solid #eee;border-radius:10px;padding:12px;background:#fff">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网未按规范张挂</div>
+            <span class="tag tag-warning" style="font-size:10px">D类</span>
+          </div>
+          <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+            外架安全网张挂不严密，底部与建筑物之间间隙超过规范要求
+          </div>
+          <div style="display:flex;gap:12px;font-size:11px;color:#999">
+            <span>扣分：<b style="color:#FF4D4F;font-size:13px">-2分</b></span>
+            <span>整改期限：<b>3天</b></span>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+            📋 整改建议：按规范要求重新张挂安全网，确保网与建筑物之间无间隙
+          </div>
+        </div>
+
+        <!-- Template 3 -->
+        <div class="problem-template" onclick="selectTemplate(this)" style="margin-top:8px;border:1px solid #eee;border-radius:10px;padding:12px;background:#fff">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <div style="font-size:14px;font-weight:600;color:#1a1a2e">安全网材质不合格</div>
+            <span class="tag tag-warning" style="font-size:10px">D类</span>
+          </div>
+          <div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:6px">
+            使用不合格安全网，阻燃性能不满足规范要求
+          </div>
+          <div style="display:flex;gap:12px;font-size:11px;color:#999">
+            <span>扣分：<b style="color:#FF4D4F;font-size:13px">-2分</b></span>
+            <span>整改期限：<b>5天</b></span>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:#1F4E79;background:#E8F0FE;padding:6px 8px;border-radius:6px">
+            📋 整改建议：立即更换为符合阻燃标准的安全网，提供合格证明文件
+          </div>
+        </div>
+
+        <!-- Auto-populated detail (read-only, from template) -->
+        <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #e0e0e0">
+          <div style="font-size:12px;color:#999;margin-bottom:8px;display:flex;align-items:center;gap:4px">
+            <svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:#52C41A"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            以下信息已从体系模板自动带入
+          </div>
+          <div class="form-group">
+            <label class="fg-label">问题描述 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <textarea readonly style="background:#f8f9fa;color:#333;border-color:#e0e0e0">3层至4层外架安全网多处破损，存在坠物风险</textarea>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">隐患等级 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:8px">
+              <span class="tag tag-danger" style="font-size:12px">C类 - 较大隐患</span>
+              <span style="font-size:11px;color:#999">（体系配置）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">扣分 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#FFF1F0;border:1px solid #FFCCC7;border-radius:8px">
+              <span style="font-size:18px;font-weight:700;color:#FF4D4F">-3</span>
+              <span style="font-size:12px;color:#999">分（体系配置，满分5分）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">整改建议 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <textarea readonly style="background:#f8f9fa;color:#333;border-color:#e0e0e0">立即更换破损安全网，确保密目式安全网封闭严密，网间连接牢固</textarea>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">整改期限 <span style="color:#52C41A;font-size:10px">✓ 已带入</span></label>
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:8px">
+              <span style="font-size:14px;font-weight:600;color:#1a1a2e">3天</span>
+              <span style="font-size:12px;color:#999">（截止：2026-03-18）</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">责任方</label>
+            <select>
+              <option selected>施工单位</option>
+              <option>监理单位</option>
+              <option>建设单位</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="fg-label">现场照片 <span style="color:#FF4D4F;font-size:10px">* 必填</span></label>
+            <div class="photo-upload">
+              <div class="photo-thumb" style="background:linear-gradient(135deg,#e8e8e8,#f5f5f5);display:flex;align-items:center;justify-content:center">
+                <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#999"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+              </div>
+              <div class="photo-item" onclick="showToast('拍照上传')">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:12px 16px 30px">
+        <button class="btn btn-primary btn-block" style="padding:14px;border-radius:12px" onclick="showToast('已保存，扣3分');closePage('pageCheckItem')">
+          确认上报（-3分）
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Completion Page ===== -->
+    <div class="sub-page" id="pageCompletion">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageCompletion')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        巡查完成
+      </div>
+
+      <div style="padding:24px 16px 16px;text-align:center" class="fade-in">
+        <div class="completion-icon">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        </div>
+        <div class="completion-title">巡查完成！</div>
+        <div class="completion-sub">华润城润府三期 | 2026-03-15</div>
+      </div>
+
+      <div class="card fade-in" style="text-align:center">
+        <div style="display:flex;justify-content:space-around;margin-bottom:12px">
+          <div>
+            <div style="font-size:20px;font-weight:700;color:#1a1a2e">38/42</div>
+            <div style="font-size:11px;color:#999">检查项</div>
+          </div>
+          <div style="width:1px;background:#f0f0f0"></div>
+          <div>
+            <div style="font-size:20px;font-weight:700;color:#FF4D4F">8</div>
+            <div style="font-size:11px;color:#999">发现问题</div>
+          </div>
+          <div style="width:1px;background:#f0f0f0"></div>
+          <div>
+            <div style="font-size:20px;font-weight:700;color:#1a1a2e">2:15</div>
+            <div style="font-size:11px;color:#999">用时</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card fade-in">
+        <div class="ds-title" style="margin-bottom:12px">评分概览</div>
+        <div class="score-display">
+          <div class="sd-num">94.12%</div>
+          <div class="sd-label">得分率</div>
+        </div>
+        <div style="display:flex;justify-content:space-around;margin-top:12px;padding-top:12px;border-top:1px solid #f0f0f0">
+          <div style="text-align:center">
+            <div style="font-size:13px;color:#999">原始满分</div>
+            <div style="font-size:16px;font-weight:600;color:#1a1a2e">100分</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:13px;color:#999">甩项分值</div>
+            <div style="font-size:16px;font-weight:600;color:#FAAD14">-15分</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:13px;color:#999">实际满分</div>
+            <div style="font-size:16px;font-weight:600;color:#1F4E79">85分</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:13px;color:#999">实际得分</div>
+            <div style="font-size:16px;font-weight:600;color:#52C41A">80分</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="report-preview fade-in">
+        <div class="ds-title" style="margin-bottom:8px">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#2E75B6"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+          AI报告初稿
+        </div>
+        <div class="rp-item">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          概况摘要
+        </div>
+        <div class="rp-item">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          评分详情（94.12%）
+        </div>
+        <div class="rp-item">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          8项隐患清单
+        </div>
+        <div class="rp-item">
+          <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          整改通知
+        </div>
+      </div>
+
+      <div style="padding:12px 16px 10px;display:flex;gap:10px" class="fade-in">
+        <button class="btn btn-outline" style="flex:1;border-radius:10px" onclick="showToast('查看报告详情')">查看报告</button>
+        <button class="btn btn-outline" style="flex:1;border-radius:10px" onclick="showToast('进入编辑模式')">编辑修改</button>
+      </div>
+      <div style="padding:0 16px 30px" class="fade-in">
+        <button class="btn btn-primary btn-block" style="padding:14px;border-radius:12px" onclick="showToast('报告已提交审核');closeAllPages();switchTab(0)">
+          提交审核
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Hazard Detail Page ===== -->
+    <div class="sub-page" id="pageHazardDetail">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageHazardDetail')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        隐患详情
+      </div>
+
+      <div class="detail-section fade-in">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+          <div style="font-size:15px;font-weight:600;color:#1a1a2e;line-height:1.4">脚手架连墙件间距超标</div>
+          <span class="tag tag-danger" style="flex-shrink:0;margin-left:8px">I级</span>
+        </div>
+        <div class="ps-row"><span class="label">来源</span><span class="value">1.4.2 连墙件设置</span></div>
+        <div class="ps-row"><span class="label">项目</span><span class="value">华润城润府三期</span></div>
+        <div class="ps-row"><span class="label">发现日期</span><span class="value">2026-03-14</span></div>
+        <div class="ps-row"><span class="label">责任方</span><span class="value" style="color:#FF4D4F">施工单位</span></div>
+        <div class="ps-row"><span class="label">整改期限</span><span class="value" style="color:#FF4D4F">2026-03-17</span></div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="hds-title">
+          <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          问题描述
+        </div>
+        <div style="font-size:13px;color:#333;line-height:1.7">
+          1.4.2连墙件设置检查中发现3处连墙件间距超过规范要求：A区3层连墙件间距6.5m（规范要求4.5m），B区5层连墙件间距5.8m，C区2层连墙件采用柔性连墙件未按规范设置。最大偏差达1.2m，存在架体失稳风险。
+        </div>
+        <div style="margin-top:10px">
+          <div style="font-size:12px;color:#999;margin-bottom:6px">现场照片（2张）</div>
+          <div style="display:flex;gap:8px">
+            <div style="width:80px;height:80px;border-radius:8px;background:linear-gradient(135deg,#e8e8e8,#f5f5f5);display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:#ccc"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+            </div>
+            <div style="width:80px;height:80px;border-radius:8px;background:linear-gradient(135deg,#e8e8e8,#f5f5f5);display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:#ccc"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="hds-title">
+          <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          AI整改方案
+        </div>
+        <div class="ai-plan">
+          <div class="ap-label">AI建议整改措施</div>
+          1. 立即对超标连墙件进行加固，增设刚性连墙件，确保间距满足规范要求（≤4.5m）；<br>
+          2. 拆除柔性连墙件，按规范重新设置刚性连墙件；<br>
+          3. 对架体进行全面检查，排查其他连墙件是否达标；<br>
+          4. 加固完成后由监理单位验收确认。<br>
+          <br>
+          <span style="color:#999;font-size:12px">参考规范：JGJ130-2011 第6.4节</span>
+        </div>
+      </div>
+
+      <div style="padding:12px 16px 30px">
+        <button class="btn btn-primary btn-block" style="padding:14px;border-radius:12px" onclick="showToast('已通知责任方整改')">
+          通知整改
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Review Page ===== -->
+    <div class="sub-page" id="pageReview">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageReview')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        隐患复查
+      </div>
+
+      <div class="detail-section fade-in">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+          <div style="font-size:15px;font-weight:600;color:#1a1a2e;line-height:1.4">脚手架连墙件间距超标</div>
+          <span class="tag tag-danger" style="flex-shrink:0;margin-left:8px">I级</span>
+        </div>
+        <div class="ps-row"><span class="label">整改期限</span><span class="value" style="color:#FF4D4F">2026-03-17</span></div>
+        <div class="ps-row"><span class="label">整改状态</span><span class="value" style="color:#52C41A">已提交整改</span></div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="hds-title">
+          <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          原始问题
+        </div>
+        <div style="font-size:13px;color:#333;line-height:1.7">
+          A区3层连墙件间距6.5m（规范要求4.5m），B区5层连墙件间距5.8m，C区2层柔性连墙件未按规范设置。
+        </div>
+        <div style="font-size:12px;color:#999;margin-top:8px">现场照片（2张）</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <div style="width:70px;height:70px;border-radius:8px;background:linear-gradient(135deg,#ffebee,#ffcdd2);display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#ef5350"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </div>
+          <div style="width:70px;height:70px;border-radius:8px;background:linear-gradient(135deg,#ffebee,#ffcdd2);display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#ef5350"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="hds-title" style="color:#52C41A">
+          <svg viewBox="0 0 24 24" style="fill:#52C41A"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          整改情况
+        </div>
+        <div style="font-size:13px;color:#333;line-height:1.7">
+          已对3处超标连墙件进行加固处理：增设刚性连墙件，间距调整为3.6m，满足规范要求。C区柔性连墙件已拆除并重新设置。监理单位已初步验收。
+        </div>
+        <div style="font-size:12px;color:#999;margin-top:8px">整改照片（3张）</div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <div style="width:70px;height:70px;border-radius:8px;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#66bb6a"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </div>
+          <div style="width:70px;height:70px;border-radius:8px;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#66bb6a"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </div>
+          <div style="width:70px;height:70px;border-radius:8px;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);display:flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#66bb6a"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:12px 16px 30px;display:flex;gap:10px">
+        <button class="btn btn-success" style="flex:1;border-radius:10px;padding:14px" onclick="showToast('复查通过，隐患已闭合');closePage('pageReview')">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:#fff"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          通过
+        </button>
+        <button class="btn btn-danger" style="flex:1;border-radius:10px;padding:14px" onclick="showToast('已打回，要求重新整改');closePage('pageReview')">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:#fff"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          打回
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== AI Chat Page ===== -->
+    <div class="sub-page" id="pageAI">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageAI')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        AI智能助手
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg ai">
+          <div class="cm-avatar">AI</div>
+          <div class="cm-bubble">您好，我是AI安全巡查助手。我可以帮您分析巡查数据、生成整改方案、解读安全规范等。请问有什么可以帮您的？</div>
+        </div>
+        <div class="chat-msg user">
+          <div class="cm-avatar">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#fff"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+          </div>
+          <div class="cm-bubble">华润城润府三期脚手架工程连续得分率下降，有什么建议？</div>
+        </div>
+        <div class="chat-msg ai">
+          <div class="cm-avatar">AI</div>
+          <div class="cm-bubble">根据近3次巡查数据分析：<br><br>1. <b>趋势分析</b>：脚手架工程得分率从68%降至52%，主要扣分集中在连墙件设置和架体稳定性两个子项<br><br>2. <b>可能原因</b>：项目进入高层施工阶段，架体高度增加但连墙件未同步加密；施工进度加快导致检查维护不到位<br><br>3. <b>建议措施</b>：<br>- 要求施工单位提交脚手架专项整改方案<br>- 重点检查连墙件间距（规范要求≤4.5m）<br>- 增加该区域巡查频次<br>- 考虑将此问题列入停工整改条件</div>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <input type="text" placeholder="输入问题..." id="chatInput" onkeypress="if(event.key==='Enter')sendChat()">
+        <button class="send-btn" onclick="sendChat()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Offline Data Page ===== -->
+    <div class="sub-page" id="pageOffline">
+      <div class="page-header">
+        <div class="back-btn" onclick="closePage('pageOffline')">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </div>
+        离线数据管理
+      </div>
+
+      <div class="detail-section fade-in" style="text-align:center;margin-top:20px">
+        <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#52C41A,#73d13d);display:flex;align-items:center;justify-content:center;margin:0 auto 12px">
+          <svg viewBox="0 0 24 24" style="width:32px;height:32px;fill:#fff"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+        </div>
+        <div style="font-size:16px;font-weight:600;color:#1a1a2e">离线数据已就绪</div>
+        <div style="font-size:13px;color:#999;margin-top:4px">有网络后将自动同步</div>
+      </div>
+
+      <div class="detail-section fade-in">
+        <div class="ds-title">待同步数据</div>
+        <div class="task-item">
+          <div class="task-dot" style="background:#FAAD14"></div>
+          <div class="task-info">
+            <div class="task-name">华润城润府三期 - 巡查记录</div>
+            <div class="task-meta">大小：2.3MB | 2026-03-15 14:30</div>
+          </div>
+        </div>
+        <div class="task-item">
+          <div class="task-dot" style="background:#FAAD14"></div>
+          <div class="task-info">
+            <div class="task-name">隐患照片（6张）</div>
+            <div class="task-meta">大小：4.8MB | 2026-03-15 14:25</div>
+          </div>
+        </div>
+        <div class="task-item">
+          <div class="task-dot" style="background:#52C41A"></div>
+          <div class="task-info">
+            <div class="task-name">万科云城 - 检查表数据</div>
+            <div class="task-meta">大小：1.1MB | 2026-03-14 16:20</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:12px 16px 30px">
+        <button class="btn btn-primary btn-block" style="padding:14px;border-radius:12px" onclick="showToast('正在同步...')">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:#fff"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+          立即同步
+        </button>
+      </div>
+    </div>
+
+    <!-- ===== Skip Item Modal ===== -->
+    <div class="modal-overlay" id="modalSkip">
+      <div class="modal-content">
+        <div class="modal-handle"></div>
+        <div style="text-align:center;margin-bottom:16px">
+          <div style="width:48px;height:48px;border-radius:50%;background:#fff7e6;display:flex;align-items:center;justify-content:center;margin:0 auto 10px">
+            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#FAAD14"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-5-9h10v2H7z"/></svg>
+          </div>
+          <div style="font-size:16px;font-weight:600;color:#1a1a2e">1.5 附着式升降脚手架</div>
+          <div style="font-size:13px;color:#999;margin-top:2px">应得分：44分</div>
+        </div>
+
+        <div class="form-group">
+          <label class="fg-label">甩项原因</label>
+          <div class="radio-group">
+            <div class="radio-item selected" onclick="selectRadio(this,'skip')">
+              <div class="radio-dot"></div>
+              <div class="radio-text">项目无此项工程</div>
+            </div>
+            <div class="radio-item" onclick="selectRadio(this,'skip')">
+              <div class="radio-dot"></div>
+              <div class="radio-text">本次不涉及</div>
+            </div>
+            <div class="radio-item" onclick="selectRadio(this,'skip')">
+              <div class="radio-dot"></div>
+              <div class="radio-text">其他原因</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="background:#fffbe6;border-radius:8px;padding:10px 12px;display:flex;align-items:flex-start;gap:8px;margin-top:8px">
+          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#FAAD14;flex-shrink:0;margin-top:1px"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          <div style="font-size:12px;color:#8c6d1f;line-height:1.5">甩项后总分按比例重新计算。原始满分100分，甩项44分后实际满分56分，得分率 = 实际得分 / 56分。</div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:20px">
+          <button class="btn btn-outline" style="flex:1;border-radius:10px" onclick="closeModal('modalSkip')">取消</button>
+          <button class="btn btn-warning" style="flex:1;border-radius:10px" onclick="closeModal('modalSkip');showToast('已确认甩项')">确认甩项</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Toast ===== -->
+    <div class="toast" id="toast"></div>
+
+  </div><!-- end content-area -->
+
+  <!-- Bottom Tab Bar -->
+  <div class="tab-bar">
+    <div class="tab-item active" onclick="switchTab(0)" id="tabBtn0">
+      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <span>首页</span>
+    </div>
+    <div class="tab-item" onclick="switchTab(1)" id="tabBtn1">
+      <svg viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"/></svg>
+      <span>巡查</span>
+      <div class="badge">2</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(2)" id="tabBtn2">
+      <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      <span>隐患</span>
+      <div class="badge">8</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(3)" id="tabBtn3">
+      <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      <span>我的</span>
+    </div>
+  </div>
+
+</div><!-- end phone-frame -->
+
+<script>
+// ========== Tab Switching ==========
+const tabPages = ['tabHome','tabInspect','tabHazard','tabProfile'];
+const tabBtns = ['tabBtn0','tabBtn1','tabBtn2','tabBtn3'];
+let currentTab = 0;
+
+function switchTab(index) {
+  // Close all sub pages first
+  document.querySelectorAll('.sub-page.active').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+
+  currentTab = index;
+  tabPages.forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.classList.toggle('active', i === index);
+  });
+  tabBtns.forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.classList.toggle('active', i === index);
+  });
+}
+
+// ========== Sub Page Navigation ==========
+const pageStack = [];
+
+function openPage(pageId) {
+  const page = document.getElementById(pageId);
+  if (!page) return;
+  page.classList.add('active');
+  pageStack.push(pageId);
+  // Scroll to top
+  page.scrollTop = 0;
+}
+
+function closePage(pageId) {
+  const page = document.getElementById(pageId);
+  if (!page) return;
+  page.classList.remove('active');
+  const idx = pageStack.indexOf(pageId);
+  if (idx > -1) pageStack.splice(idx, 1);
+}
+
+function closeAllPages() {
+  document.querySelectorAll('.sub-page.active').forEach(p => p.classList.remove('active'));
+  pageStack.length = 0;
+}
+
+// ========== Modal ==========
+function openModal(modalId) {
+  document.getElementById(modalId).classList.add('active');
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId).classList.remove('active');
+}
+
+// ========== Toast ==========
+let toastTimer;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ========== Filter Tabs ==========
+function setFilter(el) {
+  el.parentElement.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ========== Hazard Tabs ==========
+function setHazardTab(el, index) {
+  el.parentElement.querySelectorAll('.hazard-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  for (let i = 0; i < 3; i++) {
+    const list = document.getElementById('hazardList' + i);
+    if (list) list.style.display = i === index ? 'block' : 'none';
+  }
+}
+
+// ========== Radio Selection ==========
+function selectRadio(el, group) {
+  el.parentElement.querySelectorAll('.radio-item').forEach(r => r.classList.remove('selected'));
+  el.classList.add('selected');
+
+  // Toggle deduct detail for check item
+  if (group === 'problem') {
+    const dd = document.getElementById('deductDetail');
+    if (dd) dd.classList.add('show');
+  } else if (group === 'normal' || group === 'skip') {
+    const dd = document.getElementById('deductDetail');
+    if (dd) dd.classList.remove('show');
+  }
+}
+
+// ========== Hazard Report Step Navigation ==========
+const hrTemplates = [
+  { name: '安全网破损或未按要求设置', desc: '3层至4层外架安全网多处破损，存在坠物风险', level: 'C类 - 较大隐患', levelClass: 'tag-danger', deduct: 3, days: 3, suggestion: '立即更换破损安全网，确保密目式安全网封闭严密，网间连接牢固' },
+  { name: '安全网未按规范张挂', desc: '外架安全网张挂不严密，底部与建筑物之间间隙超过规范要求', level: 'D类 - 一般隐患', levelClass: 'tag-warning', deduct: 2, days: 3, suggestion: '按规范要求重新张挂安全网，确保网与建筑物之间无间隙' },
+  { name: '安全网材质不合格', desc: '使用不合格安全网，阻燃性能不满足规范要求', level: 'D类 - 一般隐患', levelClass: 'tag-warning', deduct: 2, days: 5, suggestion: '立即更换为符合阻燃标准的安全网，提供合格证明文件' }
+];
+
+let hrCurrentStep = 1;
+let hrSelectedTemplate = null;
+
+function hrSelectCategory(el, name) {
+  document.getElementById('hrCategoryName').textContent = name;
+  hrShowStep(2);
+}
+
+function hrSelectCheckItem(el, name, score) {
+  document.getElementById('hrCheckItemName').textContent = name;
+  document.getElementById('hrCheckItemScore').textContent = score;
+  hrShowStep(3);
+}
+
+function hrSelectTemplate(el, idx) {
+  // Highlight selected
+  el.parentElement.querySelectorAll('.problem-template').forEach(t => {
+    t.style.border = '1px solid #eee';
+    t.style.background = '#fff';
+  });
+  el.style.border = '2px solid #1F4E79';
+  el.style.background = '#F0F5FA';
+
+  hrSelectedTemplate = hrTemplates[idx];
+
+  // Auto-fill step 4
+  document.getElementById('hrConfirmItemName').textContent = document.getElementById('hrCheckItemName').textContent;
+  document.getElementById('hrConfirmTemplateName').textContent = hrSelectedTemplate.name;
+  document.getElementById('hrDesc').value = hrSelectedTemplate.desc;
+  document.getElementById('hrSuggestion').value = hrSelectedTemplate.suggestion;
+
+  // Update level
+  document.getElementById('hrLevel').innerHTML = '<span class="tag ' + hrSelectedTemplate.levelClass + '" style="font-size:12px">' + hrSelectedTemplate.level + '</span><span style="font-size:11px;color:#999">（体系配置）</span>';
+
+  // Update deduct
+  document.getElementById('hrDeduct').innerHTML = '<span style="font-size:18px;font-weight:700;color:#FF4D4F">-' + hrSelectedTemplate.deduct + '</span><span style="font-size:12px;color:#999">分（体系配置，满分' + document.getElementById('hrCheckItemScore').textContent + '分）</span>';
+
+  // Update deadline
+  const deadline = new Date();
+  deadline.setDate(deadline.getDate() + hrSelectedTemplate.days);
+  const dlStr = deadline.getFullYear() + '-' + String(deadline.getMonth()+1).padStart(2,'0') + '-' + String(deadline.getDate()).padStart(2,'0');
+  document.getElementById('hrDeadline').innerHTML = '<span style="font-size:14px;font-weight:600;color:#1a1a2e">' + hrSelectedTemplate.days + '天</span><span style="font-size:12px;color:#999">（截止：' + dlStr + '）</span>';
+
+  // Update submit button
+  const submitBtn = document.querySelector('#hrStep4 .btn-primary');
+  if (submitBtn) submitBtn.textContent = '确认上报（-' + hrSelectedTemplate.deduct + '分）';
+
+  setTimeout(() => hrShowStep(4), 300);
+}
+
+function hrBackTo(step) {
+  hrShowStep(step);
+}
+
+function hrShowStep(step) {
+  hrCurrentStep = step;
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('hrStep' + i);
+    if (el) {
+      el.style.display = (i === step) ? 'block' : 'none';
+      if (i === step) {
+        el.classList.remove('fade-in');
+        void el.offsetWidth;
+        el.classList.add('fade-in');
+      }
+    }
+  }
+}
+
+// ========== AI Chat ==========
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+
+  const container = document.getElementById('chatMessages');
+
+  // User message
+  const userDiv = document.createElement('div');
+  userDiv.className = 'chat-msg user';
+  userDiv.innerHTML = `
+    <div class="cm-avatar"><svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:#fff"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div>
+    <div class="cm-bubble">${msg}</div>
+  `;
+  container.appendChild(userDiv);
+
+  // AI response (simulated)
+  setTimeout(() => {
+    const aiDiv = document.createElement('div');
+    aiDiv.className = 'chat-msg ai fade-in';
+    aiDiv.innerHTML = `
+      <div class="cm-avatar">AI</div>
+      <div class="cm-bubble">已收到您的问题，正在分析相关数据。根据当前巡查记录和安全规范，我建议您关注以下几个方面：1）对照最新版检查标准逐项核实；2）参考同类项目的优秀做法；3）如有疑问可随时向我提问具体条款。</div>
+    `;
+    container.appendChild(aiDiv);
+    container.scrollTop = container.scrollHeight;
+  }, 800);
+
+  container.scrollTop = container.scrollHeight;
+}
+
+// ========== Progress Animation ==========
+function updateProgress() {
+  const fill = document.getElementById('progressFill');
+  const text = document.getElementById('progressText');
+  if (!fill || !text) return;
+  let pct = 65;
+  const interval = setInterval(() => {
+    pct += Math.floor(Math.random() * 3) + 1;
+    if (pct >= 100) { pct = 100; clearInterval(interval); }
+    fill.style.width = pct + '%';
+    text.textContent = pct + '%';
+  }, 2000);
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {
+  updateProgress();
+});
+</script>
+
+</body>
+</html>
